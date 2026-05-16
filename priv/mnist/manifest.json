@@ -1,0 +1,152 @@
+{
+  "layers": [
+    {
+      "name": "conv1.weight",
+      "offset": 0,
+      "shape": [
+        8,
+        1,
+        3,
+        3
+      ],
+      "dtype": "f32",
+      "size_bytes": 288
+    },
+    {
+      "name": "conv1.bias",
+      "offset": 288,
+      "shape": [
+        8
+      ],
+      "dtype": "f32",
+      "size_bytes": 32
+    },
+    {
+      "name": "conv2.weight",
+      "offset": 320,
+      "shape": [
+        16,
+        8,
+        3,
+        3
+      ],
+      "dtype": "f32",
+      "size_bytes": 4608
+    },
+    {
+      "name": "conv2.bias",
+      "offset": 4928,
+      "shape": [
+        16
+      ],
+      "dtype": "f32",
+      "size_bytes": 64
+    },
+    {
+      "name": "fc.weight",
+      "offset": 4992,
+      "shape": [
+        10,
+        400
+      ],
+      "dtype": "f32",
+      "size_bytes": 16000
+    },
+    {
+      "name": "fc.bias",
+      "offset": 20992,
+      "shape": [
+        10
+      ],
+      "dtype": "f32",
+      "size_bytes": 40
+    }
+  ],
+  "test_images": [
+    {
+      "true_label": 0,
+      "predicted": 0,
+      "logits_top": [
+        0.998,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.002,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "test_0.bin"
+    },
+    {
+      "true_label": 1,
+      "predicted": 1,
+      "logits_top": [
+        0.0,
+        0.9979,
+        0.0002,
+        0.0,
+        0.0011,
+        0.0,
+        0.0002,
+        0.0005,
+        0.0001,
+        0.0
+      ],
+      "file": "test_1.bin"
+    },
+    {
+      "true_label": 2,
+      "predicted": 2,
+      "logits_top": [
+        0.0003,
+        0.0005,
+        0.999,
+        0.0,
+        0.0,
+        0.0,
+        0.0001,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "test_2.bin"
+    },
+    {
+      "true_label": 4,
+      "predicted": 4,
+      "logits_top": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.9995,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0005
+      ],
+      "file": "test_4.bin"
+    },
+    {
+      "true_label": 7,
+      "predicted": 7,
+      "logits_top": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "file": "test_7.bin"
+    }
+  ]
+}

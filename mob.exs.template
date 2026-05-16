@@ -1,0 +1,34 @@
+# mob.exs — Mob build environment configuration.
+#
+# Copy this file to mob.exs and update the paths for your machine.
+# mob.exs is gitignored because it's machine-specific. The template
+# is checked in so newcomers know what shape it should be.
+
+import Config
+
+config :mob_dev,
+  # Path to your local checkout of the mob library repo (native
+  # source files for iOS/Android builds). On a fresh setup:
+  #     git clone git@github.com:GenericJam/mob.git ~/code/mob
+  # then point this at that path. If you want to live on a feature
+  # branch (e.g. for the Android camera frame stream work), point
+  # at a git worktree of that branch.
+  mob_dir: "/Users/CHANGEME/code/mob",
+
+  # Path to your Elixir lib dir. Find it with:
+  #     elixir -e 'IO.puts(:code.lib_dir(:elixir) |> Path.dirname() |> Path.dirname())'
+  elixir_lib: "/Users/CHANGEME/.local/share/mise/installs/elixir/1.20.0-rc.5-otp-29/lib",
+
+  # NxVulkan rustler NIF — Vulkan compute backend for Nx on Android.
+  # The source crate lives in deps via `{:nx_vulkan, ...}` (see mix.exs);
+  # mob_dev discovers it via the native/nx_vulkan_nif symlink in
+  # this project root pointing at the crate's Cargo.toml:
+  #
+  #   ln -s "$(mix deps.path)/nx_vulkan/native/nx_vulkan_nif" native/nx_vulkan_nif
+  #
+  # If you're not building for Android or don't want NxVulkan,
+  # delete the entry below — the iOS path uses EMLX (which loads its
+  # own libmlx) and doesn't need a static_nifs entry here.
+  static_nifs: [
+    %{module: :nx_vulkan_nif, archs: [:android_arm64]}
+  ]

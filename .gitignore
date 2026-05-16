@@ -1,0 +1,46 @@
+# Elixir
+/_build/
+/deps/
+/doc/
+/cover/
+/.fetch
+*.ez
+*.beam
+*.bak
+erl_crash.dump
+.elixir_ls/
+.lexical/
+/config/*.secret.exs
+
+# Local-only Mob config (paths are machine-specific — see mob.exs.template)
+mob.exs
+
+# Native NIF artifacts
+*.o
+priv/native/
+native/*/target/
+native/*/shaders/*.spv
+
+# Symlink resolved at deploy time
+native/nx_vulkan_nif
+
+# Android
+android/local.properties
+android/.gradle/
+android/app/build/
+android/.cxx/
+android/app/.cxx/
+android/app/src/main/jniLibs/
+android/app/src/main/jni/.zig-cache/
+android/app/src/main/jni/zig-out/
+
+# iOS
+ios/Pods/
+ios/build/
+ios/DerivedData/
+ios/zig-out/
+ios/zig-cache/
+*.xcuserstate
+
+# Claude scratch
+.claude/
