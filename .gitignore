@@ -40,7 +40,11 @@ ios/build/
 ios/DerivedData/
 ios/zig-out/
 ios/zig-cache/
+ios/.zig-cache/
 *.xcuserstate
+
+# MNIST dataset is publicly available — don't commit the raw bytes
+priv/mnist/data/
 
 # Claude scratch
 .claude/

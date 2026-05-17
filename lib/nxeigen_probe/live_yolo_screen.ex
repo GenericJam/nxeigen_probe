@@ -89,9 +89,13 @@ defmodule NxeigenProbe.LiveYoloScreen do
       "fps: #{:erlang.float_to_binary(fps, decimals: 1)}  •  inference: #{ms}ms  •  " <>
         "frames: #{count}  •  dropped: #{dropped}  •  detections: #{length(detections)}"
 
+    # 360 dp square fits every phone we care about (narrowest common Android
+    # is ~360 dp). Forcing both dims equal makes the camera preview's center
+    # crop (PreviewView FILL_CENTER) match the model's square center crop —
+    # bboxes drawn in 640-space line up on the visible image.
     ~MOB"""
     <Column background={:background} fill_width={true} fill_height={true}>
-      <Box fill_width={true} fixed_width={@model_w} fixed_height={@model_h} background={:surface}>
+      <Box width={360} height={360} background={:surface}>
         <CameraPreview facing="back" />
         <Canvas width={@model_w} height={@model_h} draw={overlay_ops} />
       </Box>

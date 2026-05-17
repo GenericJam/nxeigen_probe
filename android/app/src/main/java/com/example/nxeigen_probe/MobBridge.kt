@@ -2135,7 +2135,15 @@ private fun MobCameraPreview(node: MobNode, modifier: Modifier) {
 
     AndroidView(
         modifier = modifier,
-        factory  = { ctx -> PreviewView(ctx) },
+        factory  = { ctx ->
+            PreviewView(ctx).apply {
+                // FILL_CENTER fills the view and center-crops what overflows.
+                // Match this to the model's center-crop in MobBridge.deliverFrame
+                // so bounding boxes (drawn in model space) line up with the
+                // preview image underneath.
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+            }
+        },
         update = { previewView ->
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({
@@ -2248,22 +2256,35 @@ private fun MobCanvas(node: MobNode, modifier: Modifier) {
     }
 
     Canvas(modifier = sized) {
-        ops.forEach { op -> drawCanvasOp(op) }
+        // Treat the user-declared `width`/`height` as a logical viewport.
+        // Compose's DrawScope.size is in PIXELS, but callers pass coords in
+        // the declared logical space (which makes the canvas usable across
+        // densities and across parent-constrained layouts where the actual
+        // pixel size may differ from `width.dp.toPx()`). Scale every coord
+        // by (actual_pixels / declared_logical_units) so draw output fills
+        // the canvas correctly. When no width/height was declared, fall
+        // through to 1:1 (coords are raw pixels — back-compat).
+        val sx = if (width > 0f) size.width / width else 1f
+        val sy = if (height > 0f) size.height / height else 1f
+        ops.forEach { op -> drawCanvasOp(op, sx, sy) }
     }
 }
 
-private fun DrawScope.drawCanvasOp(op: Map<String, Any?>) {
+private fun DrawScope.drawCanvasOp(op: Map<String, Any?>, sx: Float, sy: Float) {
     val opName = op["op"] as? String ?: return
     val color = canvasColor(op["color"])
     val opacity = (op["opacity"] as? Double)?.toFloat() ?: 1f
     val isFill = (op["fill"] as? Boolean) ?: false
-    val stroke = canvasStroke(op)
+    // Average scale for "scalar" sizes (stroke widths, circle radii, text)
+    // so they don't get squashed when the viewport is non-square.
+    val sAvg = (sx + sy) * 0.5f
+    val stroke = canvasStroke(op, sAvg)
 
     when (opName) {
         "line" -> drawLine(
             color = color,
-            start = Offset(canvasFloat(op["x1"]), canvasFloat(op["y1"])),
-            end = Offset(canvasFloat(op["x2"]), canvasFloat(op["y2"])),
+            start = Offset(canvasFloat(op["x1"]) * sx, canvasFloat(op["y1"]) * sy),
+            end = Offset(canvasFloat(op["x2"]) * sx, canvasFloat(op["y2"]) * sy),
             strokeWidth = stroke.width,
             cap = stroke.cap,
             pathEffect = stroke.pathEffect,
@@ -2271,8 +2292,8 @@ private fun DrawScope.drawCanvasOp(op: Map<String, Any?>) {
         )
 
         "circle" -> {
-            val center = Offset(canvasFloat(op["x"]), canvasFloat(op["y"]))
-            val radius = canvasFloat(op["r"])
+            val center = Offset(canvasFloat(op["x"]) * sx, canvasFloat(op["y"]) * sy)
+            val radius = canvasFloat(op["r"]) * sAvg
             if (isFill) {
                 drawCircle(color = color, radius = radius, center = center, alpha = opacity)
             } else {
@@ -2281,10 +2302,10 @@ private fun DrawScope.drawCanvasOp(op: Map<String, Any?>) {
         }
 
         "ellipse" -> {
-            val cx = canvasFloat(op["x"])
-            val cy = canvasFloat(op["y"])
-            val rx = canvasFloat(op["rx"])
-            val ry = canvasFloat(op["ry"])
+            val cx = canvasFloat(op["x"]) * sx
+            val cy = canvasFloat(op["y"]) * sy
+            val rx = canvasFloat(op["rx"]) * sx
+            val ry = canvasFloat(op["ry"]) * sy
             val topLeft = Offset(cx - rx, cy - ry)
             val size = ComposeSize(rx * 2, ry * 2)
             if (isFill) {
@@ -2295,11 +2316,9 @@ private fun DrawScope.drawCanvasOp(op: Map<String, Any?>) {
         }
 
         "arc" -> {
-            // Mob.Canvas arc: degrees, 0° to the right, sweeping clockwise.
-            // Compose drawArc takes startAngle + sweepAngle in degrees, same convention.
-            val cx = canvasFloat(op["x"])
-            val cy = canvasFloat(op["y"])
-            val r = canvasFloat(op["r"])
+            val cx = canvasFloat(op["x"]) * sx
+            val cy = canvasFloat(op["y"]) * sy
+            val r = canvasFloat(op["r"]) * sAvg
             val startDeg = canvasFloat(op["start_deg"])
             val endDeg = canvasFloat(op["end_deg"])
             val sweep = endDeg - startDeg
@@ -2316,9 +2335,9 @@ private fun DrawScope.drawCanvasOp(op: Map<String, Any?>) {
         }
 
         "rect" -> {
-            val topLeft = Offset(canvasFloat(op["x"]), canvasFloat(op["y"]))
-            val size = ComposeSize(canvasFloat(op["w"]), canvasFloat(op["h"]))
-            val radius = canvasFloat(op["radius"])
+            val topLeft = Offset(canvasFloat(op["x"]) * sx, canvasFloat(op["y"]) * sy)
+            val size = ComposeSize(canvasFloat(op["w"]) * sx, canvasFloat(op["h"]) * sy)
+            val radius = canvasFloat(op["radius"]) * sAvg
             if (radius > 0f) {
                 val cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius)
                 if (isFill) {
@@ -2343,9 +2362,9 @@ private fun DrawScope.drawCanvasOp(op: Map<String, Any?>) {
             if (pts.isEmpty()) return
             val closed = (op["closed"] as? Boolean) ?: false
             val path = Path().apply {
-                moveTo(canvasFloat(pts[0].getOrNull(0)), canvasFloat(pts[0].getOrNull(1)))
+                moveTo(canvasFloat(pts[0].getOrNull(0)) * sx, canvasFloat(pts[0].getOrNull(1)) * sy)
                 for (i in 1 until pts.size) {
-                    lineTo(canvasFloat(pts[i].getOrNull(0)), canvasFloat(pts[i].getOrNull(1)))
+                    lineTo(canvasFloat(pts[i].getOrNull(0)) * sx, canvasFloat(pts[i].getOrNull(1)) * sy)
                 }
                 if (closed || isFill) close()
             }
@@ -2358,12 +2377,9 @@ private fun DrawScope.drawCanvasOp(op: Map<String, Any?>) {
 
         "text" -> {
             val str = op["text"] as? String ?: return
-            val size = canvasFloat(op["size"])
+            val size = canvasFloat(op["size"]) * sAvg
             val anchor = op["anchor"] as? String ?: "start"
             val weight = op["weight"] as? String
-            // Compose has no DrawScope text primitive prior to TextMeasurer; the
-            // simplest cross-version path is the platform Canvas via drawIntoCanvas.
-            // Anchor is handled by measuring with Paint and offsetting x.
             drawIntoCanvas { canvas ->
                 val paint = Paint().apply {
                     isAntiAlias = true
@@ -2373,38 +2389,35 @@ private fun DrawScope.drawCanvasOp(op: Map<String, Any?>) {
                     typeface = canvasTypeface(weight)
                 }
                 val measured = paint.measureText(str)
-                val x = canvasFloat(op["x"])
-                val y = canvasFloat(op["y"])
+                val x = canvasFloat(op["x"]) * sx
+                val y = canvasFloat(op["y"]) * sy
                 val drawX = when (anchor) {
                     "center" -> x - measured / 2f
                     "end"    -> x - measured
                     else     -> x
                 }
-                // Compose Canvas positions text by baseline; offset by font ascent
-                // so y is the top edge (matches SwiftUI Canvas convention).
                 val baseline = y - paint.fontMetrics.ascent
                 canvas.nativeCanvas.drawText(str, drawX, baseline, paint)
             }
         }
 
         "image" -> {
-            // Image asset rendering deferred — needs context-aware loading from the
-            // app's drawable resources or asset catalog. Tracked separately.
+            // Image asset rendering deferred.
         }
     }
 }
 
-// Canvas coordinates from BEAM are in dp (matching the canvas's declared
-// width/height). Compose's DrawScope works in pixels, so convert dp→px here.
-private fun DrawScope.canvasFloat(v: Any?): Float {
-    val dp = when (v) {
-        is Float  -> v
-        is Double -> v.toFloat()
-        is Int    -> v.toFloat()
-        is Long   -> v.toFloat()
-        else      -> 0f
-    }
-    return dp.dp.toPx()
+// Canvas coords come from BEAM as numbers in the user-declared logical
+// viewport (Canvas's `width` / `height` props). MobCanvas multiplies these
+// by sx / sy in DrawScope to map them onto the actual pixel size of the
+// composable. So canvasFloat is now a pure number-extractor — the dp→px
+// conversion is no longer applied here.
+private fun DrawScope.canvasFloat(v: Any?): Float = when (v) {
+    is Float  -> v
+    is Double -> v.toFloat()
+    is Int    -> v.toFloat()
+    is Long   -> v.toFloat()
+    else      -> 0f
 }
 
 private fun canvasColor(v: Any?): Color = when (v) {
@@ -2425,8 +2438,8 @@ private fun canvasColor(v: Any?): Color = when (v) {
     else      -> Color.Black
 }
 
-private fun DrawScope.canvasStroke(op: Map<String, Any?>): Stroke {
-    val width = canvasFloat(op["width"]).let { if (it > 0f) it else 1f }
+private fun DrawScope.canvasStroke(op: Map<String, Any?>, sAvg: Float = 1f): Stroke {
+    val width = canvasFloat(op["width"]).let { if (it > 0f) it * sAvg else 1f }
     val cap = when (op["cap"] as? String) {
         "round"  -> StrokeCap.Round
         "square" -> StrokeCap.Square
@@ -2438,7 +2451,7 @@ private fun DrawScope.canvasStroke(op: Map<String, Any?>): Stroke {
         else    -> StrokeJoin.Miter
     }
     @Suppress("UNCHECKED_CAST")
-    val dashList = (op["dash"] as? List<Any?>)?.map { canvasFloat(it) }?.toFloatArray()
+    val dashList = (op["dash"] as? List<Any?>)?.map { canvasFloat(it) * sAvg }?.toFloatArray()
     val pathEffect = if (dashList != null && dashList.isNotEmpty()) {
         PathEffect.dashPathEffect(dashList, 0f)
     } else null
